@@ -20,6 +20,9 @@ struct Hash {
     bool operator==(const Hash& other) const {
         return h1 == other.h1 && h2 == other.h2;
     }
+    bool operator!=(const Hash& other) const {
+        return !(*this == other);
+    }
 };
 
 long long mod_norm(long long x, long long mod){
@@ -106,12 +109,12 @@ Hash get_hash(const vector<long long>& vec){
 
 /////////////////////////////////
 
-template<long long MOD=1000000009>
+template<long long Mod1 = MOD1, long long Mod2 = MOD2>
 struct RollingHashValue {
-    long long hash;
+    Hash hash;
     int len;
 
-    RollingHashValue(long long hash = 0, int len = 0) : hash(hash), len(len) {}
+    RollingHashValue(Hash hash = Hash(), int len = 0) : hash(hash), len(len) {}
 
     bool operator==(const RollingHashValue& other) const {
         return hash == other.hash && len == other.len;
@@ -122,121 +125,170 @@ struct RollingHashValue {
     }
 };
 
-template<long long MOD=1000000009>
+// 2 Mod のハッシュで列の両端への追加・削除と連結を行う。
+// Mod1, Mod2 は異なる素数を使う。基数は B1, B2 を各 Mod で正規化して固定する。
+// B1 が Mod1 の倍数、または B2 が Mod2 の倍数となる組合せは使用できない。
+// 負の値も扱え、deque と pop の戻り値は正規化前の元の値を保持する。
+// 同じ Mod の組合せであれば、どのインスタンスの値も比較・連結できる。
+// 空間 O(N)。累乗表は、一度必要になった最大の長さまで保持する。
+// 使用例:
+//   RollingDequeHash<> hash;  // 標準の Mod と基数
+//   hash.push_back('a' + 1);
+//   hash.push_front('b' + 1);
+//   auto value = hash.get();  // value.hash.h1, value.hash.h2, value.len
+//   RollingDequeHash<998244353LL, 1000000007LL> custom;
+template<long long Mod1 = MOD1, long long Mod2 = MOD2>
 struct RollingDequeHash {
-    long long base;
-    long long inv_base;
-    mutable vector<long long> pow_base;
+    static_assert(Mod1 > 1 && Mod2 > 1 && Mod1 != Mod2,
+                  "RollingDequeHash: use two distinct prime moduli");
+    using Value = RollingHashValue<Mod1, Mod2>;
+
+    static constexpr long long base1 = B1 % Mod1;
+    static constexpr long long base2 = B2 % Mod2;
+    static_assert(base1 != 0 && base2 != 0,
+                  "RollingDequeHash: fixed bases must be nonzero modulo each modulus");
+    Hash inv_base;
+    mutable vector<Hash> pow_base;
 
     deque<long long> dq;
-    RollingHashValue<MOD> value;
+    Value value;
 
-    RollingDequeHash(long long base_) : base(base_) {
-        inv_base = modinv(base, MOD);
-        pow_base.push_back(1);
+    // 固定基数で空の列を構築する。O(log Mod1 + log Mod2)
+    RollingDequeHash() {
+        inv_base = Hash(modinv(base1, Mod1), modinv(base2, Mod2));
+        pow_base.emplace_back(1, 1);
     }
 
-    static long long modpow(long long a, long long e) {
+    // a^e mod mod。mod > 1、e >= 0。O(log(e + 1))
+    static long long modpow(long long a, long long e, long long mod) {
+        assert(mod > 1 && e >= 0);
+        a = mod_norm(a, mod);
         long long r = 1;
         while (e > 0) {
-            if (e & 1) r = r * a % MOD;
-            a = a * a % MOD;
+            if (e & 1) r = add_product(r, a, 0, mod);
+            a = add_product(a, a, 0, mod);
             e >>= 1;
         }
         return r;
     }
 
+    // 素数 mod における逆元。a は mod の倍数でないこと。O(log mod)
     static long long modinv(long long a, long long mod) {
-        // MOD が素数なら Fermat でOK
-        return modpow(a, mod - 2);
+        assert(mod > 1 && mod_norm(a, mod) != 0);
+        return modpow(a, mod - 2, mod);
     }
 
+    // n 乗までの累乗表を用意する。O(新しく追加する要素数 + 1)
     void ensure_pow(int n) const {
+        assert(n >= 0);
         while ((int)pow_base.size() <= n) {
-            pow_base.push_back(pow_base.back() * base % MOD);
+            const Hash last = pow_base.back();
+            pow_base.emplace_back(
+                add_product(last.h1, base1, 0, Mod1),
+                add_product(last.h2, base2, 0, Mod2));
         }
     }
 
+    // O(1)
     int size() const {
         return value.len;
     }
 
+    // O(1)
     bool empty() const {
         return dq.empty();
     }
 
-    RollingHashValue<MOD> get() const {
+    // 2つのハッシュと長さを返す。O(1)
+    Value get() const {
         return value;
     }
 
-    long long get_hash() const {
+    // 2つのハッシュのみを返す。O(1)
+    Hash get_hash() const {
         return value.hash;
     }
 
-    RollingHashValue<MOD> concat(const RollingHashValue<MOD>& left, const RollingHashValue<MOD>& right) const {
+    // left + right の値を返す。自身の列は変更しない。
+    // 累乗表が準備済みなら O(1)、未準備なら表の追加要素数に比例する。
+    Value concat(const Value& left, const Value& right) const {
+        assert(left.len >= 0 && right.len >= 0);
         ensure_pow(right.len);
         return {
-            (left.hash * pow_base[right.len] + right.hash) % MOD,
+            Hash(add_product(left.hash.h1, pow_base[right.len].h1, right.hash.h1, Mod1),
+                 add_product(left.hash.h2, pow_base[right.len].h2, right.hash.h2, Mod2)),
             left.len + right.len
         };
     }
 
-    RollingHashValue<MOD> concat(const RollingDequeHash& other) const {
-        assert(base == other.base);
+    // 自身 + other の値を返す。計算量は上記と同じ。
+    Value concat(const RollingDequeHash& other) const {
         return concat(value, other.value);
     }
 
+    // 末尾に追加する。償却 O(1)
     void push_back(long long x) {
-        // x は 1 以上推奨
-        x = mod_norm(x, MOD);
-        value.hash = (value.hash * base + x) % MOD;
+        value.hash.h1 = add_product(value.hash.h1, base1, mod_norm(x, Mod1), Mod1);
+        value.hash.h2 = add_product(value.hash.h2, base2, mod_norm(x, Mod2), Mod2);
         value.len++;
         dq.push_back(x);
         ensure_pow(size());
     }
 
+    // 先頭に追加する。償却 O(1)
     void push_front(long long x) {
-        // x は 1 以上推奨
-        x = mod_norm(x, MOD);
         ensure_pow(size());
-        value.hash = (x * pow_base[size()] + value.hash) % MOD;
+        value.hash.h1 = add_product(mod_norm(x, Mod1), pow_base[size()].h1, value.hash.h1, Mod1);
+        value.hash.h2 = add_product(mod_norm(x, Mod2), pow_base[size()].h2, value.hash.h2, Mod2);
         value.len++;
         dq.push_front(x);
         ensure_pow(size());
     }
 
+    // 末尾を削除し、追加時の元の値を返す。空の列には使用しない。O(1)
     long long pop_back() {
+        assert(!empty());
         long long x = dq.back();
         dq.pop_back();
 
-        value.hash = (value.hash - x) % MOD;
-        if (value.hash < 0) value.hash += MOD;
-        value.hash = value.hash * inv_base % MOD;
+        value.hash.h1 = add_product(
+            mod_norm(value.hash.h1 - mod_norm(x, Mod1), Mod1), inv_base.h1, 0, Mod1);
+        value.hash.h2 = add_product(
+            mod_norm(value.hash.h2 - mod_norm(x, Mod2), Mod2), inv_base.h2, 0, Mod2);
         value.len--;
 
         return x;
     }
 
+    // 先頭を削除し、追加時の元の値を返す。空の列には使用しない。O(1)
     long long pop_front() {
+        assert(!empty());
         long long x = dq.front();
         dq.pop_front();
 
         value.len--;
         ensure_pow(size());
-        value.hash = (value.hash - x * pow_base[size()] % MOD) % MOD;
-        if (value.hash < 0) value.hash += MOD;
+        value.hash.h1 = mod_norm(value.hash.h1
+            - add_product(mod_norm(x, Mod1), pow_base[size()].h1, 0, Mod1), Mod1);
+        value.hash.h2 = mod_norm(value.hash.h2
+            - add_product(mod_norm(x, Mod2), pow_base[size()].h2, 0, Mod2), Mod2);
 
         return x;
     }
 
+    // 長さ・2つのハッシュを比較する。O(1)
     bool operator==(const RollingDequeHash& other) const {
         return value == other.value;
     }
 
+    // O(1)
     bool operator!=(const RollingDequeHash& other) const {
         return !(*this == other);
     }
-};
 
-// const long long BASE = 911382323;
-// RollingDequeHash hash(BASE);
+private:
+    // 正規化された非負の a, b, c から (a*b+c) mod mod を計算する。O(1)
+    static long long add_product(long long a, long long b, long long c, long long mod) {
+        return static_cast<long long>((static_cast<__int128>(a) * b + c) % mod);
+    }
+};

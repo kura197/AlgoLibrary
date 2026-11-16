@@ -25,13 +25,8 @@ struct RollingHashSegtreeNode {
     }
 };
 
-inline const RollingDequeHash<MOD1>& rolling_hash_segtree_context1() {
-    static const RollingDequeHash<MOD1> context(B1);
-    return context;
-}
-
-inline const RollingDequeHash<MOD2>& rolling_hash_segtree_context2() {
-    static const RollingDequeHash<MOD2> context(B2);
+inline const RollingDequeHash<>& rolling_hash_segtree_context() {
+    static const RollingDequeHash<> context;
     return context;
 }
 
@@ -39,13 +34,10 @@ inline RollingHashSegtreeNode rolling_hash_segtree_op(
     RollingHashSegtreeNode left,
     RollingHashSegtreeNode right
 ) {
-    RollingHashValue<MOD1> hash1 = rolling_hash_segtree_context1().concat(
-        RollingHashValue<MOD1>(left.hash.h1, left.length),
-        RollingHashValue<MOD1>(right.hash.h1, right.length));
-    RollingHashValue<MOD2> hash2 = rolling_hash_segtree_context2().concat(
-        RollingHashValue<MOD2>(left.hash.h2, left.length),
-        RollingHashValue<MOD2>(right.hash.h2, right.length));
-    return {Hash(hash1.hash, hash2.hash), hash1.len};
+    const auto value = rolling_hash_segtree_context().concat(
+        RollingHashValue<>(left.hash, left.length),
+        RollingHashValue<>(right.hash, right.length));
+    return {value.hash, value.len};
 }
 
 inline RollingHashSegtreeNode rolling_hash_segtree_e() {

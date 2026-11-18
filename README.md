@@ -68,7 +68,9 @@
 - `topological_sort.h`
 - `tree.h`
 - `trace.h`
-- `trie.h`
+- `trie/array.h`
+- `trie/unordered_map.h`
+- `trie/treap.h`
 - `warshall_floyd.h`
 - `weighted_union_find.h`
 - `z_algorithm.h`

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <numeric>
 #include <vector>
 
 #include "detail/point_traits.h"
@@ -237,10 +238,31 @@ bool cmp(const Point2<T>& a, const Point2<T>& b) {
     return norm2(a) < norm2(b);
 }
 
-// 偏角順にソートする。O(N log N)
+// points を偏角順にソートし、元の添字 -> ソート後の添字の対応を返す。
+// 戻り値 position[i] は、呼び出し前の points[i] の移動先 (0始まり)。
+// 同順位の要素は元の順序を保つ。同じ座標の点も別々に対応付ける。
+// 時間 O(N log N)、追加空間 O(N)。戻り値が不要なら無視してよい。
+// 例: points = {{0,1}, {-1,0}, {1,0}, {0,0}} のとき position = {2,3,1,0}。
 template<class T>
-void argument_sort(std::vector<Point2<T>>& points) {
-    std::sort(points.begin(), points.end(), cmp<T>);
+std::vector<int> argument_sort(std::vector<Point2<T>>& points) {
+    const int n = static_cast<int>(points.size());
+    std::vector<int> order(n);
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&](int lhs, int rhs) {
+        if (cmp(points[lhs], points[rhs])) return true;
+        if (cmp(points[rhs], points[lhs])) return false;
+        return lhs < rhs;
+    });
+
+    std::vector<int> position(n);
+    std::vector<Point2<T>> sorted;
+    sorted.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        position[order[i]] = i;
+        sorted.push_back(points[order[i]]);
+    }
+    points.swap(sorted);
+    return position;
 }
 
 // a から b への有向角 [-pi, pi]。角度計算は long double で行う。O(1)

@@ -384,7 +384,7 @@
         "description": "Build next occurrence table"
     },
     "Sliding Window": {
-        "prefix": "syakutori",
+        "prefix": ["syakutori", "shakutori"],
         "body": [
             "ll r = 0;",
             "rep(l, $1) {",

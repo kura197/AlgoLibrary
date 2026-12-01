@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <set>
 #include <utility>
 
@@ -88,12 +89,19 @@ struct IntervalSet {
         return it->second;
     }
 
-    // point を含む区間を result に代入する。存在しなければ false
-    bool get_interval(T point, Interval& result) const {
+    // point 以上で覆われている最小値を返す。存在しなければ std::nullopt: O(log N)
+    std::optional<T> next_covered(T point) const {
+        auto it = intervals_.lower_bound({point, point});
+        if (it != intervals_.begin() && point < std::prev(it)->second) return point;
+        if (it == intervals_.end()) return std::nullopt;
+        return it->first;
+    }
+
+    // point を含む区間を返す。存在しなければ std::nullopt: O(log N)
+    std::optional<Interval> get_interval(T point) const {
         typename std::set<Interval>::const_iterator it = containing_interval(point);
-        if (it == intervals_.end()) return false;
-        result = *it;
-        return true;
+        if (it == intervals_.end()) return std::nullopt;
+        return *it;
     }
 
     // [left, right) のうち覆われている長さを返す: O(log N + K)

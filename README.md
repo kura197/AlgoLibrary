@@ -5,6 +5,7 @@
 - `Bellman-Ford.h`
 - `SCC.h`
 - `aho_corasick.h`
+- `area_of_union_of_rectangles.h`
 - `auxiliary_tree.h`
 - `base.h`
 - `pow.h`

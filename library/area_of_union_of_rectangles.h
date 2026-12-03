@@ -5,8 +5,9 @@
 #include <cstddef>
 #include <vector>
 
+// x は右向き、y は下向きに増加する。top は上端、bottom は下端。
 struct AxisAlignedRectangle {
-    long long left, bottom, right, top;
+    long long left, top, right, bottom;
 };
 
 namespace internal_rectangle_union {
@@ -22,8 +23,8 @@ public:
         : ys(coordinates), segment_count(static_cast<int>(ys.size()) - 1),
           cover(4 * static_cast<std::size_t>(segment_count)), length(cover.size()) {}
 
-    void add(int bottom, int top, int delta) {
-        add(1, 0, segment_count, bottom, top, delta);
+    void add(int top, int bottom, int delta) {
+        add(1, 0, segment_count, top, bottom, delta);
     }
 
     unsigned long long covered_length() const { return length[1]; }
@@ -34,13 +35,13 @@ private:
     std::vector<int> cover;
     std::vector<unsigned long long> length;
 
-    void add(std::size_t node, int left, int right, int bottom, int top, int delta) {
-        if (bottom <= left && right <= top) {
+    void add(std::size_t node, int left, int right, int top, int bottom, int delta) {
+        if (top <= left && right <= bottom) {
             cover[node] += delta;
         } else {
             const int mid = left + (right - left) / 2;
-            if (bottom < mid) add(2 * node, left, mid, bottom, top, delta);
-            if (mid < top) add(2 * node + 1, mid, right, bottom, top, delta);
+            if (top < mid) add(2 * node, left, mid, top, bottom, delta);
+            if (mid < bottom) add(2 * node + 1, mid, right, top, bottom, delta);
         }
 
         // cover は、このノード全体を覆う区間のうち、このノードで更新された個数。
@@ -52,20 +53,20 @@ private:
 
 }  // namespace internal_rectangle_union
 
-// [left, right) × [bottom, top) の和集合の面積。空の長方形は無視する。
+// [left, right) × [top, bottom) の和集合の面積。空の長方形は無視する。
 // 面積は long long の範囲内とする。時間 O(N log N)、空間 O(N)。
 inline long long area_of_union_of_rectangles(const std::vector<AxisAlignedRectangle>& rectangles) {
     struct Event {
         long long x;
-        int bottom, top, delta;
+        int top, bottom, delta;
     };
 
     std::vector<long long> ys;
     ys.reserve(2 * rectangles.size());
-    for (const auto& [left, bottom, right, top] : rectangles) {
-        if (left >= right || bottom >= top) continue;
-        ys.push_back(bottom);
+    for (const auto& [left, top, right, bottom] : rectangles) {
+        if (left >= right || top >= bottom) continue;
         ys.push_back(top);
+        ys.push_back(bottom);
     }
     if (ys.empty()) return 0;
 
@@ -74,12 +75,12 @@ inline long long area_of_union_of_rectangles(const std::vector<AxisAlignedRectan
 
     std::vector<Event> events;
     events.reserve(2 * rectangles.size());
-    for (const auto& [left, bottom, right, top] : rectangles) {
-        if (left >= right || bottom >= top) continue;
-        const int low = static_cast<int>(std::lower_bound(ys.begin(), ys.end(), bottom) - ys.begin());
-        const int high = static_cast<int>(std::lower_bound(ys.begin(), ys.end(), top) - ys.begin());
-        events.push_back({left, low, high, 1});
-        events.push_back({right, low, high, -1});
+    for (const auto& [left, top, right, bottom] : rectangles) {
+        if (left >= right || top >= bottom) continue;
+        const int top_index = static_cast<int>(std::lower_bound(ys.begin(), ys.end(), top) - ys.begin());
+        const int bottom_index = static_cast<int>(std::lower_bound(ys.begin(), ys.end(), bottom) - ys.begin());
+        events.push_back({left, top_index, bottom_index, 1});
+        events.push_back({right, top_index, bottom_index, -1});
     }
     std::sort(events.begin(), events.end(), [](const Event& a, const Event& b) { return a.x < b.x; });
 
@@ -88,7 +89,7 @@ inline long long area_of_union_of_rectangles(const std::vector<AxisAlignedRectan
     long long previous_x = events.front().x;
     for (const auto& event : events) {
         area += internal_rectangle_union::span(previous_x, event.x) * active.covered_length();
-        active.add(event.bottom, event.top, event.delta);
+        active.add(event.top, event.bottom, event.delta);
         previous_x = event.x;
     }
     return static_cast<long long>(area);

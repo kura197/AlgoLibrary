@@ -72,6 +72,7 @@
 - `trie/array.h`
 - `trie/unordered_map.h`
 - `trie/treap.h`
+- `wavelet_matrix.h`
 - `warshall_floyd.h`
 - `weighted_union_find.h`
 - `z_algorithm.h`

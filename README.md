@@ -53,6 +53,7 @@
 - `point3.h`
 - `prime.h`
 - `randxor.h`
+- `range_distinct.h`
 - `rerooting.h`
 - `runlength.h`
 - `segtree_alias/maximum_subarray_sum.h`

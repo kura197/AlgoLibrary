@@ -45,10 +45,12 @@
 - `lazy_segtree_alias/range_assign_range_sum.h`
 - `mat.h`
 - `math.h`
+- `median_set.h`
 - `mo.h`
 - `mst.h`
 - `nth_accumulater.h`
 - `ordered_set.h`
+- `ordered_treap.h`
 - `point2.h`
 - `point3.h`
 - `prime.h`

@@ -5,13 +5,15 @@
 #include <utility>
 #include <vector>
 
+#include "gcd.h"
+
 using namespace std;
 
 // Reference : https://qiita.com/drken/items/ae02240cd1f8edfc86fd
 //
 // A = a * x % b を満たす x を求めたいときは
 // A + b * y = a * x とみて、a * x - b * y = A を解けばよい
-// extGcd(a, b, p, q) で a * p + b * q = d = gcd(a, b) を得たあと、
+// extGCD(a, b, p, q) で a * p + b * q = d = gcd(a, b) を得たあと、
 // A % d == 0 なら p *= A / d, q *= -A / d として 1 つの解が得られる
 // x を非負最小にしたいときは x = mod(p, b / d)
 
@@ -22,17 +24,9 @@ inline long long mod(long long a, long long m) {
 }
 #endif
 
-// 拡張 Euclid の互除法 O(log max(a, b))
-// ap + bq = gcd(a, b) を満たす p, q と gcd(a, b) を返す
-long long extGcd(long long a, long long b, long long& p, long long& q) {
-    if (b == 0) {
-        p = 1;
-        q = 0;
-        return a;
-    }
-    long long d = extGcd(b, a % b, q, p);
-    q -= a / b * p;
-    return d;
+// 既存の関数名でも gcd.h の拡張 Euclid の互除法を使える。
+inline long long extGcd(long long a, long long b, long long& p, long long& q) {
+    return extGCD(a, b, p, q);
 }
 
 // 中国剰余定理
@@ -45,7 +39,7 @@ pair<long long, long long> ChineseRem(long long b1, long long m1, long long b2, 
     b2 = mod(b2, m2);
 
     long long p, q;
-    long long d = extGcd(m1, m2, p, q);
+    long long d = extGCD(m1, m2, p, q);
     if ((b2 - b1) % d != 0) return make_pair(0, -1);
 
     long long m = m1 * (m2 / d);
@@ -77,8 +71,5 @@ pair<long long, long long> ChineseRem(const vector<long long>& B, const vector<l
 // x * t = 1 (mod n) となるtを求める
 long long inv_mod(long long x, long long n) {
     assert(n > 0);
-    long long p, q;
-    long long d = extGcd(x, n, p, q);
-    if (d != 1 && d != -1) return -1;
-    return mod(p, n);
+    return min_nonnegative_x(x, n, 1).value_or(-1);
 }

@@ -41,7 +41,6 @@ ostream& operator<<(ostream& os, const dynamic_modint<id>& x) {
 #define mems(a, b) memset(a, b, sizeof(a))
 #define mp make_pair
 #define mt make_tuple
-#define mod(a, m) ((a % m + m) % m)
 #define bit(x, i) (((x) >> (i)) & 1)
 #define all(a) (a).begin(), (a).end()
 #define rall(a) (a).rbegin(), (a).rend()
@@ -51,6 +50,11 @@ template <class T>
 using maxpq = priority_queue<T>;
 template <class T>
 using minpq = priority_queue<T, vector<T>, greater<T>>;
+inline ll mod(ll a, ll m) {
+    assert(m > 0);
+    const ll r = a % m;
+    return r < 0 ? r + m : r;
+}
 template <class T>
 bool chmax(T& a, const T& b) {
     if (a < b) {
@@ -226,7 +230,6 @@ void print_yes_no(bool valid) {
 int main() {
     ios::sync_with_stdio(false);
     std::cin.tie(nullptr);
-
 
 
     return 0;
